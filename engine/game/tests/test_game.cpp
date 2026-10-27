@@ -1446,6 +1446,31 @@ void testEraLs01(const std::filesystem::path& dir) {
     std::printf("LS01 era 1: Bugs leaves the time machine for the Stone Age hub\n");
 }
 
+// △ look view (0x4318f0 head, 0x43a91e) vs the original (Proton-GE /b04, local/wine/compare/w16look/look.csv, keyboard
+// G = △): △ held from counter 191 to 501, → 289-439, ↑ 441-499, released, → 563-623. Bugs frozen and hidden, the
+// view turns 39 a tick to ±330, the eye eases to 150 behind the target; releasing restores the follow and walking.
+// Every sampled counter 185-683 (look flag, pitch / yaw, eye, target, Bugs' position and yaw) equals the oracle.
+void testLookL01a(const BzeFile& bze, const Scene& scene) {
+    LitWorld w = LitWorld::load(bze, &scene);
+    w.sfx.device = false;
+    w.loadUpdate();
+    for (int t = 0; t < 340; ++t) {
+        const int c = 2 * t + 3;
+        uint16_t b = c >= 191 && c <= 501 ? PadTriangle : 0;
+        if ((c >= 289 && c < 441) || (c >= 563 && c < 625)) b |= PadRight;
+        if (c >= 441 && c < 501) b |= PadUp;
+        w.tick({.buttons = b});
+        const auto is = [&](V3 eye, V3 tgt, V3 pos) { return w.cam.eye == eye && w.cam.target == tgt && w.p.pos == pos; };
+        if (c == 189) assert(!w.lookView());
+        if (c == 209) assert(w.lookView() && is({23699, -1040, 9506}, {23700, -1040, 9655}, {23700, -640, 9655}));
+        if (c == 305) assert(w.cam.lookYaw == 330 && is({23632, -1040, 9520}, {23700, -1040, 9655}, {23700, -640, 9655}));
+        if (c == 473) assert(w.cam.lookPitch == 330 && is({23635, -1112, 9539}, {23700, -1040, 9655}, {23700, -640, 9655}));
+        if (c == 503) assert(!w.lookView() && w.cam.lookYaw == 0 && is({23629, -1084, 10042}, {23700, -1040, 9655}, {23700, -640, 9655}));
+        if (c == 625) assert(is({24237, -1140, 10538}, {22706, -843, 10143}, {22610, -640, 10267}) && w.p.yaw == -278);
+    }
+    std::printf("L01A look view (△): frozen hidden Bugs, view turn and release match the original (counters 185-683)\n");
+}
+
 // LS01 texture links and rand (wave 13; Proton-GE /b03, local/w13/lit/rand/{ls01_a.pkl.gz,ls01_alias.pkl.gz}): the
 // only rand() caller in LS01 is 0x4455e0's probability gate of type-2 actor 333 (2 draws a tick until one passes);
 // the flashing time-machine lights and the vortex are texture links 231 … 442 that the type-2 / type-20 actors write
@@ -1567,6 +1592,7 @@ int main() {
     testThrowerL04a1(file.parent_path() / "L04A1.bze");
     testCartL04e(file.parent_path() / "l04e.bze");
     testDeath(bze, scene);
+    testLookL01a(bze, scene);
     testShakeL01a(bze, scene);
     testSeesawL01a(bze, scene);
     testSeesawSteerL01a(bze, scene);

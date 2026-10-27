@@ -3,6 +3,12 @@
 All notable changes to bbtime. Versions follow `MAJOR.MINOR.PATCH` (the updater refuses anything that is not
 strictly newer). Entries before 0.1.0 are reconstructed from `git log`.
 
+## Unreleased
+
+- LiT: the △ look button works. Holding it stops Bugs, hides him and puts the camera just behind his head; the
+  stick (or arrows) turns the view up to about 29° each way, letting go returns to the normal camera. Matches the
+  original tick for tick (`game.lit` look view trace, RUNTIME_REFERENCE §38).
+
 ## 0.12.4 — 2026-11-02 (release signing key rotation)
 
 - Security: release signing key rotated. This update is signed with the previous key and installs the new key;

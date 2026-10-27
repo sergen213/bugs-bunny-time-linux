@@ -1517,6 +1517,7 @@ struct App {
                 continue;
             }
             if (play && a.player) {
+                if (play->world.lookView()) continue;  // △ look view: Bugs not drawn (0x43a91e)
                 const auto v = play->view(alpha, lerp);
                 const size_t first = actorMeshes.size();
                 bb::poseActor(scene.actorModels[a.model], shownPose(&play->prevPlayerAnim, play->world.p.animState), {v.player.x, v.player.y, v.player.z},

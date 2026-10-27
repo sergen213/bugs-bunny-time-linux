@@ -847,3 +847,17 @@ build with the same layout at these sites). TB bblit2.exe .text CRC32 0xd87e2a8f
 16. Vortices: full-ring fits give outer +140..165° and inner -80..-97° a tick; others step ~24° / ~48° with ×6 skips.
     Lerping world vertices collapses a vortex to ~35 % radius; interpolate part rotations (bbtime: no collapse,
     `tools/re/motion_check.py` min rms ratio ≥ 0.997).
+
+## 38. LiT △ look view (wave 16; Proton-GE `/b04`, `local/wine/compare/w16look/look.csv`)
+
+Keyboard △ in the oracle prefix is **G** (its config.pc kbdMap 0x46 = C8 D0 CD CB 10 11 12 13 22 20 1F 21: look 0x22),
+not the default A. 0x4318f0 after the hold / focus / camera-node exits: △ held (GD+0x0a & 0x10), 0x4b3160 = 0, Bugs'
+flags14 & 0x1015609 = 0, flags18 & 4 = 0, camera flags & 0x2010 = 0, S[12] = 0, and on slippery ground (0x10000000)
+only when not moved and G[0x36] = 0. Then Bugs is frozen (flags14 0x80000000), 0x4b3748 |= 2; target = Bugs + (0,
+0x4b215c, 0) pushed by the eight ±400 probes (0x4adad8, sum · 3000 >> 12), placed once (0x4b3da4) or eased >> 2 with
+y = Bugs.y − 400; pitch / yaw 0x4b3e20 / 0x4b3e22 += GD+0x14 / +0x12 · 0x28 >> 7, clamped ±0x14a; eye += (target +
+Ry(Bugs yaw + 0x4b3e22)·Rx(0x4b3e20)·(0, 0, −150) − eye) >> 1 (y subtracted); shake; no copies written, so the follow
+resumes from them. Otherwise 0x10 is cleared and the accumulators and 0x4b3da4 reset. 0x43a880 reads 0x4b3748 & 2:
+Bugs +4 &= ~2 (not drawn), flags18 |= 0x100, frozen; MoveActor still runs (0x43cdb2). Trace: look from counter 191,
+eye (23699, −1040, 9506) at 209, yaw 39 a tick to 330 at 305, pitch 330 at 473, release at 503 → eye (23629, −1084,
+10042) from the copies; bbtime equal at every sampled counter 185–683 (`game.lit` `testLookL01a`).

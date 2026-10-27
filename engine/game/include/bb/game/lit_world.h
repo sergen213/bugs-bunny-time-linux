@@ -261,6 +261,8 @@ struct Camera {
     V3 lastPlayer;                     // 0x4b3e00..08
     V3 point, lookPoint;               // 0x4b3984.. eye point (flag 0x400) / 0x4b3994.. target point (0x800): type-36 directors
     int32_t fixedDist = 0;             // 0x4b39a4 scripted eye distance from the target (flag 0x1000)
+    int16_t lookPitch = 0, lookYaw = 0;  // 0x4b3e20 / 0x4b3e22 look view (△) stick accumulators, ±0x14a
+    bool lookPlaced = false;             // 0x4b3da4: the look view's target placed once (then eased >> 2)
 };
 
 class LitWorld {
@@ -292,6 +294,8 @@ public:
         cameraTick(); actorsTick(); hudTick(); hudTick(); musicTick();
     }
     const ActorModel* playerModel() const { return model_; }
+    // 0x4b3748 & 2: the camera is in the △ look view this tick (0x4318f0); Bugs is not drawn (+4 & 2 cleared, 0x43a880).
+    bool lookView() const { return look_; }
     // Drawing an actor attached at a parent's part (0x44c170 / GsGetLws: the child coordinate's super is that part's):
     // the part's world matrix (rotation and scale through the parent's part chain and root, PS1 axes, row major, 1.0 =
     // 4096) to put in front of the child's own RotMatrix(rot[0], matYaw, rot[2]) · Scale. nullopt when not attached
@@ -496,6 +500,7 @@ private:
     int32_t rateAcc_ = 0, rateY_ = 0;  // 0x4b3b8c / 0x4b3c44: flagsB 0x2000000 animation-rate accumulator, last root y
     V3 safe_;                      // 0x4b3780
     int32_t invuln_ = 0;           // 0x4b3160
+    bool look_ = false;            // 0x4b3748 & 2 (lookView)
     V3 checkpoint_;                // 0x4b2460
     int32_t checkpointYaw_ = 0;    // 0x4b246c
     int32_t defaultDeathState_ = 0;  // 0x4b2370 (zone trigger 0x400000)

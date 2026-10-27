@@ -1070,6 +1070,10 @@ void LitWorld::playerTick() {
         accelK_ = 0x800;
         if (!(cam.flags & 0x200)) pad.pressed &= 0x800;
     }
+    if (look_) {  // 0x43a91e: the look view hides Bugs (+4 & 2), flags18 0x100, frozen this tick
+        p.flags18 |= 0x100;
+        p.flags14 |= 0x80000000;
+    }
     if (!p.initialised) initPlayer();
 
     // 1. Resolve state and move (§3.1 step 1).
@@ -1369,7 +1373,7 @@ void LitWorld::playerTick() {
         w.x = cx;
         w.z = dz;
     }
-    if ((p.flags14 & 0x81000000) == 0 || G[0x0f]) moveActor(p, w, r, boxTop());
+    if ((p.flags14 & 0x81000000) == 0 || G[0x0f] || look_) moveActor(p, w, r, boxTop());  // 0x43cdb2
     if (sum0 != w.z + w.x) p.flags14 |= 0x100000;  // blocked by a wall this tick
     if (mv->flagsA & 0x200) {  // climbing moves keep the pre-trace move; blocked or out of every zone: let go, fall
         w = wMove;
@@ -1604,7 +1608,7 @@ void LitWorld::playerTick() {
     p.lastMove = w.x | w.y | w.z;
 }
 
-// ---- camera 0x4318f0 (normal follow; look mode, directors, scripted modes and shake not ported) ----
+// ---- camera 0x4318f0 (normal follow, △ look view, directors, scripted points, shake) ----
 
 void LitWorld::cameraSnap(const V3& at) {  // 0x4373f0
     const V3 off = rotY(p.yaw, 0, 0, -100);
@@ -1680,6 +1684,7 @@ void LitWorld::cameraNodes() {
 void LitWorld::cameraTick() {
     const int ti = camTarget_;
     camTarget_ = -1;
+    look_ = false;  // 0x4b3748 &= ~2 before the +0x78 test
     Mover& T = ti >= 0 && size_t(ti) < actors.size() && !actors[size_t(ti)].dead ? static_cast<Mover&>(actors[size_t(ti)]) : p;
     const Zone* pz = hf.findZone(T.pos, T.zone);
     if (pz) p.zone = int16_t(pz->id);
@@ -1732,6 +1737,54 @@ void LitWorld::cameraFollow(Mover& target, bool type14) {
         return;
     }
     int32_t dist = (T.flags14 & 0x1000000) ? 500 : cam.distance;
+    // △ look view (0x4318f0 head): held △, not hurt-invulnerable (0x4b3160), Bugs free (flags14 0x1015609 clear,
+    // flags18 4 clear), look not disabled (flags 0x2000 A73/A74, 0x10 A96), not paused; on slippery ground only while
+    // standing still with no letterbox. The target sits at the eye height (+0x4b215c) pushed off the walls by the eight
+    // ±400 probes (0x4adad8; their sum · 3000 >> 12), placed once then eased >> 2; the eye is the target plus
+    // Ry(yaw + lookYaw)·Rx(lookPitch)·(0, 0, −150), eased >> 1. The stick turns the view 0x28 >> 7 a tick, ±0x14a.
+    // 0x4313a0 (actor boxes, mask 0x24000) is not run here, as in the follow below.
+    if ((pad.pressed & PadTriangle) && invuln_ == 0 && !(T.flags14 & 0x1015609) && !(T.flags18 & 4) &&
+        !(cam.flags & 0x2000) && S[12] == 0 && (!(T.flags14 & 0x10000000) || (!moved && G[0x36] == 0)) &&
+        !(cam.flags & 0x10)) {
+        T.flags14 |= 0x80000000;
+        const V3 P = T.pos;
+        int32_t ax = 0, az = 0;
+        for (const auto& d : kCamTable) {
+            int32_t px = (d[0] >> 1) + (d[0] >> 1), pz = (d[1] >> 1) + (d[1] >> 1);
+            Ground g;
+            V3 s{P.x, P.y + cam.heightOffset, P.z};
+            hf.trace(s, px, pz, g);
+            ax += px;
+            az += pz;
+        }
+        ax = ax * 3000 >> 12;
+        az = az * 3000 >> 12;
+        if (!cam.lookPlaced || moved) {
+            if ((ax == 0 && az == 0) || moved) {
+                cam.target.x += (ax - cam.target.x + P.x) >> 2;
+                cam.target.y += (P.y - cam.target.y - 400) >> 2;
+                cam.target.z += (az - cam.target.z + P.z) >> 2;
+            } else {
+                cam.target = {ax + P.x, P.y - 400, az + P.z};
+                cam.lookPlaced = true;
+            }
+        }
+        cam.lookPitch = int16_t(std::clamp<int32_t>(int16_t(cam.lookPitch + int16_t(pad.sy * 0x28 >> 7)), -0x14a, 0x14a));
+        cam.lookYaw = int16_t(std::clamp<int32_t>(int16_t(cam.lookYaw + int16_t(pad.sx * 0x28 >> 7)), -0x14a, 0x14a));
+        Mat M;
+        mulRotX(M, cam.lookPitch);
+        mulRotY(M, T.yaw + cam.lookYaw);
+        const V3 w = apply(M, {0, 0, -150});
+        cam.eye.x += (cam.target.x - cam.eye.x + w.x) >> 1;
+        cam.eye.y += (cam.target.y - w.y - cam.eye.y) >> 1;
+        cam.eye.z += (w.z - cam.eye.z + cam.target.z) >> 1;
+        cameraShake();
+        look_ = true;
+        return;
+    }
+    cam.flags &= ~0x10u;
+    cam.lookPitch = cam.lookYaw = 0;
+    cam.lookPlaced = false;
     if (cam.flags & 0xc00) {  // scripted points (type-36 directors, 0x4318f0 0xc00 branch): no follow this tick
         cam.flags &= ~0x10u;
         const V3 P = T.pos;
@@ -2023,8 +2076,9 @@ std::vector<LitWorld::Shadow> LitWorld::shadows() const {
         }
         out.push_back(s);
     };
-    // Bugs first (the registration list follows the draw list), skipped in first person (camera flags 0x20).
-    if (!(cam.flags & 0x20)) {
+    // Bugs first (the registration list follows the draw list), skipped in first person (camera flags 0x20) and in
+    // the look view (not drawn).
+    if (!(cam.flags & 0x20) && !look_) {
         const auto [at, yaw] = playerDraw();
         one(playerShadow_, p, at, model_, p.animState, {0, yaw, p.lean}, {4096, 4096, 4096}, p.animState.box,
             p.platform >= 0 ? &actors[size_t(p.platform)] : nullptr, -1);
