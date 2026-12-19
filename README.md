@@ -1,5 +1,7 @@
 # bbtime — Bugs Bunny: Lost in Time & Time Busters for Linux
 
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/X4J02COYWB)
+
 A native C++ reimplementation of the Behaviour Interactive engine behind **Bugs Bunny: Lost in Time** (1999) and **Bugs Bunny & Taz: Time Busters** (2000).
 
 ## What it is
